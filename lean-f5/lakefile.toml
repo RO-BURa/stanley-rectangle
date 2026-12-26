@@ -1,0 +1,16 @@
+name = "bridge"
+defaultTargets = ["Bridge"]
+allowNonModules = true
+
+[[require]]
+name = "stanley"
+path = "../lean"
+
+[[require]]
+name = "f5"
+git = "https://github.com/RO-BURa/erdos106-f5"
+rev = "9b75db58635a091d508ad1c9a082cced1f980ed1"
+subDir = "lean"
+
+[[lean_lib]]
+name = "Bridge"

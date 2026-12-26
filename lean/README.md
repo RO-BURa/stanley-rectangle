@@ -2,7 +2,7 @@
 
 Lean 4.37.1 with mathlib v4.37.1. No `sorry`; the axioms are the three standard ones (`propext`, `Classical.choice`, `Quot.sound`).
 
-**Covered:** Theorems 1, 2 and 3 of `../PROOF.md`, including the layouts that reach the values.
+**Covered:** Theorems 1 to 8 of `../PROOF.md`, including the layouts that reach the values. Theorem 5 has the hypothesis f(5) ≤ 2 here; `../lean-f5` removes it with the theorem of erdos106-f5 (`cd lean-f5 && lake exe cache get && lake build`).
 
 ```
 cd lean && lake exe cache get && lake build
@@ -14,6 +14,10 @@ The build prints the axioms of the final theorems.
 |---|---|
 | `Stanley/Main.lean` | the definition `Packs` and the theorems `strip` (Theorem 1) and `stanley` (Theorem 2). **Read this one first.** |
 | `Stanley/Four.lean` | `G4` and `four_complete` (Theorem 3) |
+| `Stanley/More.lean` | `int_bound`, `three_less` (Theorem 4), `five_start` (Theorem 5), lower bounds for n = 5 |
+| `Stanley/Strong.lean` | `chain_strong` (Lemma C⁺), `triangle_list` (Theorem 6), `plus_one` |
+| `Stanley/Cut.lean`, `Collapse.lean` | the cut lemma, removing big squares, `top_value` (Theorem 7) |
+| `Stanley/Half.lean` | `chain_half` (Lemma C⁺⁺), `triangle_half` (Theorem 8) |
 | `Stanley/Kernel.lean`, `Chain.lean` | Lemma K and Lemma C |
 | `Stanley/Square.lean` | open squares and separating lines. The first part is taken from erdos106-f5 |
 | `Stanley/Upper.lean` | ordering the squares, upper bounds for lists |
