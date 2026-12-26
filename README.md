@@ -4,11 +4,7 @@
 
 Let Gₙ(x) be the largest total side length of n interior-disjoint squares, each rotated by any angle, inside a 1 × x rectangle.
 
-**Status: not reviewed by anyone outside this project.**
-- Theorems 1 and 2 are checked by Lean 4 with mathlib, without `sorry` and without extra axioms.
-- Theorem 3 is a candidate proof on paper, with exact computer checks. It is not in Lean yet.
-
-Lean checks the proofs for the statements in `lean/Stanley/Main.lean`. Nobody outside this project has confirmed yet that those statements say what they should. Reports of errors are welcome.
+**Status: checked by Lean, not reviewed by anyone outside this project.** All three theorems are formalized in Lean 4 with mathlib, without `sorry` and without extra axioms. Lean checks the proofs for the statements in `lean/Stanley/Main.lean` and `lean/Stanley/Four.lean`. Nobody outside this project has confirmed yet that those statements say what they should. Reports of errors are welcome.
 
 AI Assistant was used for the proofs, the calculations, the computer checks and the writing.
 
@@ -27,20 +23,28 @@ AI Assistant was used for the proofs, the calculations, the computer checks and 
 
 For n = 3 this is the theorem of H. Yang.
 
-**Theorem 3 (computer-assisted).** G₄(x) = 2 for 1 ≤ x ≤ 4/3, and G₄(x) = x + 2/3 for 4/3 ≤ x ≤ 5/3.
+**Theorem 3.** For four squares the answer is complete for every x ≥ 1:
 
-**Open here:** G₄(x) for 5/3 < x < 2. The conjectured value is (x + 3)/2. The lower bound is proved. For the upper bound, 44 of 46 classes of layouts are closed.
+| x | G₄(x) |
+|---|---|
+| 1 ≤ x ≤ 4/3 | 2 |
+| 4/3 ≤ x ≤ 5/3 | x + 2/3 |
+| 5/3 ≤ x ≤ 2 | (x + 3)/2 |
+| 2 ≤ x ≤ 5/2 | x + 1/2 |
+| 5/2 ≤ x ≤ 3 | 3 |
+| 3 ≤ x ≤ 4 | x |
+| x ≥ 4 | 4 |
+
+**Open here:** n ≥ 5 and x < n − 2.
 
 ## Files
 
 | File | Content |
 |---|---|
 | `PROOF.md` | all proofs (in Korean) |
-| `lean/` | Lean formalization of Theorems 1 and 2, see `lean/README.md` |
-| `code/check_n4.py` | exact rational certificates and polynomial checks for Theorem 3 |
-| `code/check_cases.py` | random attack on the hand case analysis for n = 4 (sanity check only) |
-| `code/check_stanley.py` | shared code, random tests of the lemmas for all n, and an older exact certificate for G₄(1.27) ≤ 2 |
-| `code/search.c` | numerical search for good layouts (evidence only) |
+| `lean/` | Lean formalization of all three theorems, see `lean/README.md` |
+| `code/cover.py` | recomputes the table of cases used in `lean/Stanley/Cover.lean` |
+| `code/search.c` | numerical search for good layouts (evidence only, not used in the proofs) |
 
 ## Running the checks
 
@@ -50,18 +54,15 @@ Lean (needs an internet connection and several GB of disk space for mathlib):
 cd lean && lake exe cache get && lake build
 ```
 
-Python and C:
+The build should end with `Build completed successfully` and list only the axioms `propext`, `Classical.choice` and `Quot.sound`.
+
+Optional:
 
 ```
-pip install numpy scipy sympy
-python3 code/check_n4.py
-python3 code/check_cases.py
-python3 code/check_stanley.py
+python3 code/cover.py
 gcc -O3 -march=native -ffast-math code/search.c -o search -lm
 ./search 1.5 4 150 0 1        # x, n, restarts, minimum tilt of one square (radians), seed
 ```
-
-`check_n4.py` should print `42 classes certified` and `not certified: []` twice, and `True` everywhere in Part B.
 
 ## What is new and what is not
 
@@ -85,7 +86,7 @@ CC BY 4.0, see `LICENSE`.
 
 1×x 직사각형에 정사각형 n개를 기울여도 되게 넣을 때, 변 길이 합의 최댓값 Gₙ(x)를 구하는 문제입니다.
 
-- **상태:** 외부 검토는 아직 없습니다. 정리 1과 2는 Lean 검증을 통과했고(`sorry`와 추가 공리 없음), 정리 3은 아직 Lean으로 옮기지 않았습니다. 계산과 문서 작성에 AI Assistant를 사용했습니다.
-- **증명한 것:** n ≥ 3, x ≥ n − 2에서 Gₙ(x)의 값 전부. n = 4는 1 ≤ x ≤ 5/3도 포함합니다.
-- **남은 것:** n = 4, 5/3 < x < 2의 상한.
-- **읽는 순서:** `PROOF.md`의 보조정리 K, 보조정리 C, 정리 1, 정리 2.
+- **상태:** 정리 세 개 모두 Lean 검증을 통과했습니다(`sorry`와 추가 공리 없음). 외부 검토는 아직 없습니다. 계산과 문서 작성에 AI Assistant를 사용했습니다.
+- **증명한 것:** n ≥ 3, x ≥ n − 2에서 Gₙ(x)의 값 전부. n = 4는 모든 x ≥ 1.
+- **남은 것:** n ≥ 5, x < n − 2.
+- **읽는 순서:** `PROOF.md`의 보조정리 K, 보조정리 C, 정리 1, 정리 2, 그리고 §6. Lean은 `Main.lean`의 `Packs`와 `stanley`, `Four.lean`의 `four_complete`부터 보세요.
