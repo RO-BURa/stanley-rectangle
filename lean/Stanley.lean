@@ -7,3 +7,4 @@ import Stanley.Mid
 import Stanley.Last
 import Stanley.FiveTop
 import Stanley.FiveWide
+import Stanley.FiveAll

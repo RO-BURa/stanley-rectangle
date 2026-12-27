@@ -2,7 +2,7 @@
 
 Lean 4.37.1 with mathlib v4.37.1. No `sorry`; the axioms are the three standard ones (`propext`, `Classical.choice`, `Quot.sound`).
 
-**Covered:** Theorems 1 to 11 of `../PROOF.md`, including the layouts that reach the values. Theorem 5 has the hypothesis f(5) ≤ 2 here; `../lean-f5` removes it with the theorem of erdos106-f5 (`cd lean-f5 && lake exe cache get && lake build`).
+**Covered:** Theorems 1 to 12 of `../PROOF.md`, including the layouts that reach the values. Theorem 5 and `five_complete` have the hypothesis f(5) ≤ 2 here; `../lean-f5` removes it with the theorem of erdos106-f5 (`cd lean-f5 && lake exe cache get && lake build`).
 
 ```
 cd lean && lake exe cache get && lake build
@@ -25,6 +25,10 @@ The build prints the axioms of the final theorems.
 | `Stanley/Five.lean`, `FiveTop.lean` | first version of Theorem 11, for 13/7 ≤ X ≤ 2; its combinatorial lemmas are used below |
 | `Stanley/Row.lean`, `Free.lean` | the row lemma `row_free` |
 | `Stanley/Graph5.lean`, `FiveWide.lean` | the graphs for five squares; `five_upper2`, `five_wide` (Theorem 11) |
+| `Stanley/Loss5.lean`, `Side5.lean`, `Conf5.lean`, `Dir5.lean` | loss lemmas for Theorem 12, in all four directions |
+| `Stanley/Cover5.lean` | the covering lemma for five squares; the kernel checks a table of 494 rows |
+| `Stanley/Pat5a.lean` to `Pat5d.lean` | generated: 14 graphs in three ranges of X, 600 cases |
+| `Stanley/FiveAll.lean` | Theorem 12 (`five_a`, `five_b`), `G5`, **`five_from`** and **`five_complete`**: all values for five squares |
 | `Stanley/Kernel.lean`, `Chain.lean` | Lemma K and Lemma C |
 | `Stanley/Square.lean` | open squares and separating lines. The first part is taken from erdos106-f5 |
 | `Stanley/Upper.lean` | ordering the squares, upper bounds for lists |
@@ -36,7 +40,7 @@ The build prints the axioms of the final theorems.
 
 ## What a reviewer should check
 
-`Packs n X t` should say: there are n open squares inside [0, X] × [0, 1], in any position, no two with a common point, and their sides add up to t. `stanley`, `four_complete`, `all_values` and `five_wide` then say which t is the largest.
+`Packs n X t` should say: there are n open squares inside [0, X] × [0, 1], in any position, no two with a common point, and their sides add up to t. `stanley`, `four_complete`, `all_values`, `five_wide`, `five_from` and `five_complete` then say which t is the largest.
 
 ## Differences from the paper proof
 
