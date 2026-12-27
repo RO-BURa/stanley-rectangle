@@ -1,10 +1,11 @@
-"""Case check for Theorem 13: six squares in a 1 x 70/41 rectangle have total at most 3.
-    python3 six.py          checks the list six_graphs.json (about a minute)
-    python3 six.py find     computes the list again
+"""Case check for Theorems 13 and 14 (six squares in a rectangle).
+    python3 six.py            checks both theorems from the stored lists of graphs (about ten minutes on two cores)
+    python3 six.py find       computes the lists again
+Theorem 13: x = 70/41, total <= 3.   Theorem 14: x = 4/3, total <= 8/3.
 Needs numpy, scipy and python-sat. The linear programs are in floating point and only choose the case splits. Every final case is
-then checked with exact fractions: a combination of the inequalities, with multipliers >= 0, gives total <= 3.
-That the list of graphs is complete is decided by a SAT solver.
-Variables: sides s0..s5 and b0..b5 with b = s - s/u, u = cos t + sin t. The inequalities are explained in PROOF.md."""
+checked with exact fractions: a combination of the inequalities, with multipliers >= 0, gives the bound. A SAT solver decides that
+the list of graphs is complete. The inequalities are explained in PROOF.md, section 7A; lemmas.py checks their constants exactly.
+Variables: side s, b = s - s/u with u = cos t + sin t, and the centre (X, Y) of every square."""
 import json,os
 import itertools,sys,numpy as np
 from fractions import Fraction as Fr
@@ -15,6 +16,7 @@ def G(r,x):
     if r==3:return x+.5 if x<=1.5 else 2. if x<=2 else min(x,3)
     if r==4:return 2. if x<=4/3 else x+2/3 if x<=5/3 else (x+3)/2 if x<=2 else x+.5 if x<=2.5 else 3 if x<=3 else min(x,4)
     if r==5:return 2*x if x<=1.2 else 2+x/3 if x<=1.5 else x+1 if x<=2 else 1+G(4,x-1)
+    if r==6:return {4/3:8/3}.get(x,3.)   # used for seven squares only
 def paths(E,n):
     S={}
     for a,b in E:S.setdefault(a,[]).append(b)
@@ -81,205 +83,263 @@ class Cov:
             for e in((0,a,b),(0,b,a),(1,a,b),(1,b,a)):
                 if s.v(*e) in m:es.append(e);break
         return es
-def add(*ps):
-    r={}
-    for p in ps:
-        for i,t in p.items(): r[i]=r.get(i,0)+t
-    return r
+class CovO(Cov):
+    """relations 'a before b' of intervals [X-g,X+g] on each axis: both are interval orders; every pair is related on some axis"""
+    def __init__(s,n):
+        super().__init__(n);R=range(n)
+        for ax in(0,1):
+            v=lambda a,b:s.v(ax,a,b)
+            for a in R:
+                for b in R:
+                    if a<b:s.S.add_clause([-v(a,b),-v(b,a)])
+                    for c in R:
+                        if len({a,b,c})==3:s.S.add_clause([-v(a,b),-v(b,c),v(a,c)])
+                        for d in R:
+                            # a<b, c<d  => a<d or c<b
+                            if a!=b and c!=d and a!=c and b!=d:
+                                cl=[-v(a,b),-v(c,d)]
+                                if a!=d:cl.append(v(a,d))
+                                if c!=b:cl.append(v(c,b))
+                                s.S.add_clause(cl)
+    def model(s):
+        if not s.S.solve():return None
+        m=set(l for l in s.S.get_model() if l>0)
+        return [(ax,a,b) for ax in(0,1) for a in range(s.n) for b in range(s.n) if a!=b and s.v(ax,a,b) in m]
+SF=[(.1,.1,1.7,.046,.051),(.2,.2,1.5,.103,.102),(1/3,1/3,1.2,.15,.172),(1/3,1/3,1.7,.34,.172),(.5,1/3,1.2,.27,.172),(.1,1/3,1.7,.046,.172),(.2,1/3,4/3,.075,.172)]
+LAM=[(0,1.),(.5,2.),(1,3.),(1.5,4.),(2,6.3),(3,12.4)]
+CV=[(0,[(0,0),(.2,.0204),(.5,.078),(1,.1961)]),(.1,[(.1,0),(.3,.0159),(.75,.0969)]),(.2,[(.2,0),(.5,.0256),(1,.1159)]),(.4,[(.4,0),(.75,.0254)])]
+CI=[(.2,.2088),(.35,.4084),(.45,.6268)]
+PR=[(.02,.0201),(.05,.0501),(.1,.1002),(.2,.2028),(.3,.358),(.35,.4882),(.4,.72),(.45,1.363)]
 K3=[(3/50,1/3),(3/40,21/50),(23/250,1/2),(1/8,2/3),(4/25,4/5),(27/100,None)]
-SF=[(.5,.5,6/5,1/3,1/3),(1/5,1/5,4/3,.15,.12)]
-class Tr:
-    def __init__(s,m,X,Y,extra=()):
-        s.m=m;n=s.n=m.n;L=m.x;N=n;SX=set(X);SY=set(Y)
-        def V(d):
-            v=np.zeros(2*n)
-            for i,t in d.items():v[i]+=t
-            return v
-        A,b,_=m.rows(X,Y);s.A=np.vstack([m.A]+A);s.b=np.r_[m.b,b];ine=[]
-        for v,r in extra:s.A=np.vstack([s.A,v]);s.b=np.r_[s.b,r]
-        def c(d,q):return (V(d),float(q))
-        def prefixes(a,E,left,bad):
-            # simple paths ending at a (left) / starting at a (right), as (vector of path, size vector of a)
-            out=[({a:1},{a:1})]
-            st=[[a]]
-            while st:
-                p=st.pop()
-                for k in range(n):
-                    e=(k,p[-1]) if left else (p[-1],k)
-                    if e in E and k not in p and k!=bad:
-                        q=p+[k];st.append(q)
-                        d={i:1 for i in q}
-                        for i in q[:-1]:d[N+i]=-1
-                        out.append((d,{a:1,N+a:-1}))
-            return out
-        def sc(d,t):return {i:v*t for i,v in d.items()}
-        def side(mm,nb,left,SX,SY,H):
-            o=[]
-            for a in nb:
-                for pv,av in prefixes(a,SX,left,mm):
-                    used=frozenset(i for i in pv if i<n)
-                    if len(pv)==1:o.append((add({N+mm:-.5},pv),0,[],'F',used))
-                    na=sc(av,-1)
-                    o.append((pv,0,[c(add(na,{mm:-.5}),-H)],'O',used))
-                    for up in(1,0):
-                        Us=[u for u in range(n) if ((a,u) in SY if up else (u,a) in SY)];Ds=[d for d in range(n) if ((mm,d) in SY if up else (d,mm) in SY)]
-                        for u in Us:
-                            for d in Ds:
-                                o.append((pv,0,[c(add(na,{u:-1},{mm:-1/3}),-H),c(add(na,{d:-1},{mm:-1/3}),-H),c(add(av,{mm:-4/3}),0)],'S',used))
-                                for wc,kc,R,lw,lk in SF:
-                                    c0=[c(add(na,{u:-1},{mm:-wc}),-H),c(add(av,{mm:-R}),0)]
-                                    o.append((add({N+mm:.5},pv,sc(av,lw+lk),{u:lw},{d:lk}),(lw+lk)*H,c0+[c(add(na,{d:-1},{mm:-kc}),-H),c(add(av,{d:1}),H)],'T',used))
-                                    o.append((add({N+mm:.5},pv,sc(av,lw),{u:lw}),lw*H,c0+[c(add(na,{d:-1}),-H)],'T',used))
-            for a,b2 in SY:
-                if a in nb and b2 in nb:
-                    for pv,av in prefixes(a,SX,left,mm):
-                        for pw,aw in prefixes(b2,SX,left,mm):
-                            used=frozenset(i for i in list(pv)+list(pw) if i<n)
-                            o.append((add(sc(pv,.5),sc(pw,.5),sc(av,.5),sc(aw,.5)),.5*H,[c(add(av,{mm:-1.293}),0),c(add(aw,{mm:-1.293}),0)],'P',used))
-            return o
-        for SX,SY,L,H in((SX,SY,m.x,1.),(SY,SX,1.,m.x)):
-            for mm in range(n):
-                LN=[i for i in range(n) if (i,mm) in SX];RN=[i for i in range(n) if (mm,i) in SX]
-                if not LN or not RN:continue
-                ls=side(mm,LN,1,SX,SY,H);rs=side(mm,RN,0,SX,SY,H)
-                # F with prefixes: loss of a° is at most F
-                for a in LN:
-                    for pv,av in prefixes(a,SX,1,mm)[1:]:ls.append((add({N+mm:-.5},pv),0,[],'F',frozenset()))
-                for a in RN:
-                    for pv,av in prefixes(a,SX,0,mm)[1:]:rs.append((add({N+mm:-.5},pv),0,[],'F',frozenset()))
-                for a in ls:
-                    for b2 in rs:
-                        if (a[3]=='F')and(b2[3]=='F'):continue
-                        ine.append((V(add({mm:1},a[0],b2[0])),L+a[1]+b2[1],a[2]+b2[2],a[3]+b2[3]))
-                for a in LN:
-                    for o in RN:
-                        if a==o:continue
-                        for pv,av in prefixes(a,SX,1,mm):
-                            for pw,aw in prefixes(o,SX,0,mm):
-                                na=sc(av,-1);no=sc(aw,-1)
-                                ine.append((V(add(pv,pw,{mm:1})),L,[c(add(na,no,{mm:-1}),-2*H)],'c0'))
-                                # A+O+B <= L + k(2H-A-O-B) when 2H-A-O-B in [0,e0]*H and O>=o0
-                                S3=add(av,aw,{mm:1})
-                                for k,E in K3:
-                                    ine.append((V(add(pv,pw,{mm:1},sc(S3,k))),L+2*H*k,([c(add(na,no,{mm:-1-E}),-2*H)] if E else [])+[c(S3,2*H)],'c3'))
+def comb(*ts):
+    r={}
+    for t,d in ts:
+        for i,v in d.items():r[i]=r.get(i,0)+t*v
+    return r
+class T8:
+    """variables: s, b, X, Y (n each) and the constant is key None. an expression is a dict"""
+    def __init__(s,m,X,Y):
+        s.m=m;n=s.n=m.n;WX,WY=set(X),set(Y)
+        dbl={(a,b) for (a,b) in WX if (a,b) in WY or (b,a) in WY}|{(a,b) for (a,b) in WY if (a,b) in WX or (b,a) in WX}
+        SX=(WX-dbl);SY=(WY-dbl);s.dbl=dbl
+        A=[np.r_[v,np.zeros(2*n)] for v in m.A];b=list(m.b)
+        def le(d):   # expression <= 0
+            v=np.zeros(4*n)
+            for i,t in d.items():
+                if i is not None:v[i]+=t
+            return v,-float(d.get(None,0))
+        base=[];ine=[];sh=[]
+        S=lambda i:{i:1};Bt=lambda i:{n+i:1}
+        for ax,W,SE,SV,L,H in((0,WX,SX,SY,m.x,1.),(1,WY,SY,SX,1.,m.x)):
+            P=lambda i:{(2+ax)*n+i:1};one=lambda c:{None:c}
+            for i in range(n):
+                for t in(0,.1,.2,.3,.4):
+                    hb={i:.5-t*t/2,n+i:.5+t};base+=[comb((1,hb),(-1,P(i))),comb((1,hb),(1,P(i)),(-1,one(L)))]
+            for p,q in W:base.append(comb((.5,S(p)),(.5,S(q)),(-.5,Bt(p)),(-.5,Bt(q)),(1,P(p)),(-1,P(q))))
+            # neighbour variants: (size, inner edge position measured from its own wall)
+            def var(a,left):
+                al=comb((1,S(a)),(-1,Bt(a)));pos=P(a) if left else comb((1,one(L)),(-1,P(a)))
+                return [(al,comb((1,pos),(.5,al))),(S(a),S(a))]
+            def C(B,left):return P(B) if left else comb((1,one(L)),(-1,P(B)))
+            gap=lambda al,U:comb((1,one(H)),(-1,al),*([(-1,S(U))] if U is not None else []))
+            for (p,q) in SE:
+                for A_,B,left in((p,q,True),(q,p,False)):
+                    for al,ed in var(A_,left):
+                        need=lambda extra:comb((1,ed),(-1,C(B,left)),(.5,S(B)),*extra)   # ed + B/2 + extra <= C
+                        ine.append((need([]),[comb((1,gap(al,None)),(-.5,S(B)))],'O'))
+                        for up in(1,0):
+                            Us=[None]+[u for u in range(n) if ((A_,u) in SV if up else (u,A_) in SV)];Ds=[None]+[d for d in range(n) if ((B,d) in SV if up else (d,B) in SV)]
+                            for U in Us:
+                                for D in Ds:
+                                    if U==B or D==A_:continue
+                                    w=gap(al,U);k=gap(al,D)
+                                    ine.append((need([]),[comb((1,w),(-1/3,S(B))),comb((1,k),(-.45,S(B))),comb((1,al),(-1.7,S(B)))],'S'))
+                                    for wc,kc,R,lw,lk in SF:
+                                        c0=[comb((1,w),(-wc,S(B))),comb((1,al),(-R,S(B)))]
+                                        ine.append((need([(.5,Bt(B)),(-lw,w)]),c0+[k],'T'))
+                                        ine.append((need([(.5,Bt(B)),(-lw,w),(-lk,k)]),c0+[comb((1,k),(-kc,S(B))),comb((-1,k))],'T'))
+            PV=lambda i:{(3-ax)*n+i:1}
+            for (p,q) in W:
+                for et,ze in PR:
+                    dy=comb((1,PV(q)),(-1,PV(p)));lim=comb((-et,S(p)),(-et,S(q)))
+                    ine.append((comb((1,P(p)),(-1,P(q)),(.5,S(p)),(.5,S(q)),(-ze,Bt(p)),(-ze,Bt(q))),[comb((1,dy),(1,lim)),comb((-1,dy),(1,lim))],'pair'))
+                for A_,B,left in((p,q,True),(q,p,False)):
+                    al,ed=var(A_,left)[0]
+                    lo=comb((1,PV(A_)),(-.5,al));hi=comb((1,PV(A_)),(.5,al))   # heights covered by the inner square of A_
+                    below=comb((1,PV(B)),(-1,lo));above=comb((1,hi),(-1,PV(B)))  # how far A_ reaches below / above the centre height of B
+                    need=lambda extra:comb((1,ed),(-1,C(B,left)),(.5,S(B)),*extra)
+                    for dl,L2 in CV:
+                        co=[comb((dl,S(B)),(-1,below)),comb((dl,S(B)),(-1,above))]
+                        for ka,nu in L2:ine.append((need([(ka,Bt(B)),(-nu,S(B))]),co,'cov'))
+                    for et,ze in PR:
+                        ine.append((need([(-ze,Bt(B))]),[comb((-1,below),(-et,S(B))),comb((-1,above),(-et,S(B)))],'near'))
+                    for eta,sl in CI:
+                        for e in(comb((-1,below)),comb((-1,above))):   # e = distance from the centre height to A_
+                            ine.append((need([(-sl,e)]),[comb((-1,e)),comb((1,e),(-eta,S(B)))],'cir'))
+            for O in range(n):
+                Ls=[a for a,b_ in SE if b_==O];Rs=[b_ for a,b_ in SE if a==O]
+                for NB,left in((Ls,True),(Rs,False)):
+                    for a in NB:
+                        for a2 in NB:
+                            if (a,a2) in SV:
+                                for al,ed in var(a,left):
+                                    for al2,ed2 in var(a2,left):
+                                        ine.append((comb((.5,ed),(.5,ed2),(-1,C(O,left)),(.5,S(O)),(-.5,gap(al,None)),(.5,al2)),[comb((1,al),(-1.293,S(O))),comb((1,al2),(-1.293,S(O)))],'P'))
+                for a in Ls:
+                    for r in Rs:
+                        for al,ed in var(a,True):
+                            for ar,er in var(r,False):
+                                e=comb((1,one(2*H)),(-1,al),(-1,ar),(-1,S(O)))
+                                tot=comb((1,ed),(1,er),(1,S(O)),(-1,one(L)))
+                                ine.append((tot,[e],'c0'))
+                                for k,E in K3:ine.append((comb((1,tot),(-k,e)),([comb((1,e),(-E,S(O)))] if E else [])+[comb((-1,e))],'c3'))
                                 for d in range(n):
-                                    if d in(a,o):continue
-                                    if (mm,d) in SY or (d,mm) in SY:
-                                        ine.append((V(add(pv,pw,{mm:1.5,d:.5,N+mm:-.5})),L+.5*H,[c(add(na,no,{mm:-1,d:-1}),-2*H),c(add(na,{mm:-1}),-H),c(add(no,{mm:-1}),-H)],'c4'))
-        SX=set(X);SY=set(Y)
-        for fx in(0,1):
-            for fy in(0,1):
-                rx=lambda p,q:(q,p) if fx else (p,q); ry=lambda p,q:(q,p) if fy else (p,q)
-                for a,b2,cc,d in itertools.permutations(range(n),4):
-                    if ry(a,b2) not in SY or ry(cc,d) not in SY or rx(a,cc) not in SX or rx(b2,d) not in SX or rx(b2,cc) not in SX:continue
-                    for o in range(n):
-                        if o in(a,b2,cc,d) or rx(cc,o) not in SX or rx(d,o) not in SX:continue
-                        co=[c({a:-1,b2:-1,cc:-1-.16,d:-1},-2),c({b2:-1,cc:-1},-1),c({a:-1,d:-1,cc:-.5},-1),c({a:-1,b2:-1,d:-.4},-1),c({a:-1,b2:-1,cc:-.4},-1),c({a:1,cc:-1.2},0),c({b2:1,d:-1.2},0),c({o:-1,cc:-1},-1),c({b2:-1,cc:-1,d:-1,o:-1},-2)]
-                        ine.append((V({a:1,b2:1,cc:1,d:1,o:1}),m.x+1,co,'cor'))
-        s.ine=ine
+                                    if d in(a,r):continue
+                                    if (O,d) in SV or (d,O) in SV:
+                                        ine.append((comb((1,tot),(-.5,Bt(O)),(-.5,gap(S(O),d))),[comb((1,e),(-1,S(d))),comb((1,gap(al,None)),(-1,S(O))),comb((1,gap(ar,None)),(-1,S(O)))],'c4'))
+            # shift: a below b in the other axis -> sideways shift in this axis
+            other=WY if ax==0 else WX
+            for a,b_ in other:
+                alt=[]
+                if (a,b_) in W or (b_,a) in W:dirs=[(a,b_)] if (a,b_) in W else [(b_,a)]
+                else:dirs=[(a,b_),(b_,a)]
+                for l,r in dirs:alt.append([le(comb((1,P(l)),(-1,P(r)),(lam+.5,Bt(a)),(lam+.5,Bt(b_)),(-mu,gap(S(a),b_)))) for lam,mu in LAM])
+                if len(alt)==1:
+                    for v,r in alt[0]:A.append(v);b.append(r)
+                else:sh.append(alt)
+        for d in base:v,r=le(d);A.append(v);b.append(r)
+        s.A=np.array(A);s.b=np.array(b);seen=set();s.ine=[]
+        for d,co,tag in ine:
+            v,r=le(d);cc=[le(c) for c in co];key=(v.tobytes(),round(r,12),tuple((c.tobytes(),round(q,12)) for c,q in cc))
+            if key in seen:continue
+            seen.add(key);s.ine.append((v,r,cc,tag))
+        s.sh=sh;s.obj=np.r_[-np.ones(n),np.zeros(3*n)]
+        s.IV=np.array([i[0] for i in s.ine]) if s.ine else np.zeros((0,4*n));s.IR=np.array([i[1] for i in s.ine])
     def solve(s,ex):
         A=np.vstack([s.A]+[e[0][None] for e in ex]);b=np.r_[s.b,[e[1] for e in ex]]
-        r=linprog(s.m.c,A_ub=A,b_ub=b,bounds=[(0,1)]*s.n+[(0,.3)]*s.n,method='highs')
+        r=linprog(s.obj,A_ub=A,b_ub=b,bounds=[(0,1)]*s.n+[(0,.3)]*s.n+[(0,2)]*(2*s.n),method='highs')
         if r.status==2:return -9.,None
+        if r.status!=0:raise RuntimeError(r.status)
         return -r.fun-s.m.T,r.x
-    def run(s,mx,w=6):
+    def run(s,mx,w=30):
         s.k=0;s.lv=0;s.mx=mx;s.w=w;s.stuck=None;return s.rec([],frozenset())
+    def score(s,v,val):return (sum((max(x,0)/v)**2 for x in val if x>1e-7),)
     def rec(s,ex,used):
         s.k+=1
         if s.k>s.mx:s.stuck=('limit',);return False
         v,z=s.solve(ex)
         if v<=1e-7:s.lv+=1;return True
-        key=lambda p,q:(p.tobytes(),q);kn=set(key(e[0],e[1]) for e in ex);cand=[]
-        for ii,(vec,r,co,_) in enumerate(s.ine):
+        key=lambda p,q:(p.tobytes(),round(q,12));kn=set(key(e[0],e[1]) for e in ex);cand=[]
+        g=s.IV@z-s.IR
+        for ii in np.nonzero(g>1e-7)[0]:
             if ii in used:continue
-            g=vec@z-r
-            if g<=1e-7:continue
-            c2=[j for j in range(len(co)) if key(*co[j]) not in kn]
-            cand.append((sum(co[j][0]@z>co[j][1]+1e-7 for j in c2),len(c2),-g,ii,c2))
-        if not cand:s.stuck=(v,z);return False
-        cand.sort(key=lambda t:t[:4]);best=None
+            co=s.ine[ii][2];c2=[j for j in range(len(co)) if key(*co[j]) not in kn]
+            cand.append((sum(co[j][0]@z>co[j][1]+1e-7 for j in c2),len(c2),-g[ii],ii,c2))
+        cand.sort(key=lambda t:t[:4])
+        free=[c for c in cand if c[1]==0]     # conditions known: add at once
+        if free:
+            rows=[(s.ine[c[3]][0],s.ine[c[3]][1]) for c in free[:15]]
+            s.k-=1;return s.rec(ex+rows,used|{c[3] for c in free[:15]})
+        bs=None
+        for k,alt in enumerate(s.sh):
+            if ('sh',k) in used:continue
+            if min(max(p@z-r for p,r in rows) for rows in alt)<=1e-7:continue
+            val=[s.solve(ex+rows)[0] for rows in alt];sc=s.score(v,val)
+            if bs is None or sc<bs[0]:bs=(sc,k)
+        best=None
         for uns,_,_,ii,c2 in cand[:s.w]:
-            vec,r,co,_=s.ine[ii];sv=s.solve(ex+[(vec,r)])[0];op=int(sv>1e-7);mx=max(sv,0);pre=[]
+            vec,r,co,_=s.ine[ii];val=[s.solve(ex+[(co[j][0],co[j][1]) for j in c2]+[(vec,r)])[0]];pre=[]
             for j in c2:
-                p,q=co[j];cv=s.solve(ex+pre+[(-p+0.,-q)])[0];op+=cv>1e-7;mx+=max(cv,0);pre.append((p,q))
-            if best is None or (op,mx)<best[0]:best=((op,mx),ii,c2)
+                p,q=co[j];val.append(s.solve(ex+pre+[(-p+0.,-q)])[0]);pre.append((p,q))
+            sc=s.score(v,val)
+            if best is None or sc<best[0]:best=(sc,ii,c2)
+        if best is None and bs is None:s.stuck=(v,z);return False
+        if best is None or (bs is not None and bs[0]<best[0]):
+            us=used|{('sh',bs[1])};return all(s.rec(ex+rows,us) for rows in s.sh[bs[1]])
         _,ii,c2=best;vec,r,co,_=s.ine[ii];us=used|{ii};pre=[]
         for j in c2:
             p,q=co[j]
             if not s.rec(ex+pre+[(-p+0.,-q)],us):return False
             pre.append((p,q))
         return s.rec(ex+pre+[(vec,r)],us)
+
 def fr(v):return Fr(float(v)).limit_denominator(10**6)
 def exact_leaf(t,ex,T):
-    n=t.n;A=np.vstack([t.A]+[e[0][None] for e in ex]);b=np.r_[t.b,[e[1] for e in ex]]
-    A2=np.vstack([A,-np.eye(2*n)]);b2=np.r_[b,np.zeros(2*n)]   # s,b >= 0 ; no upper bounds used except in A
-    r=linprog(t.m.c,A_ub=A2,b_ub=b2,bounds=(None,None),method='highs')
-    if r.status==2:
-        N=len(b2);q=linprog(np.r_[np.zeros(2*n),1],A_ub=np.c_[A2,-np.ones(N)],b_ub=b2,bounds=[(None,None)]*(2*n)+[(0,None)],method='highs');y=-q.ineqlin.marginals;obj=[Fr(0)]*(2*n);tgt=None
-    else:y=-r.ineqlin.marginals;obj=[Fr(1)]*n+[Fr(0)]*n;tgt=T
-    I=[i for i in range(len(y)) if y[i]>1e-9]
-    R=[[fr(v) for v in A2[i]] for i in I];B=[fr(b2[i]) for i in I]
-    # solve exactly for multipliers on this support: sum y_i R_i = obj (least change): gaussian elimination, free vars set to rounded values
-    m=len(I);M=[[R[k][j] for k in range(m)]+[obj[j]] for j in range(2*n)]
-    if tgt is None: M.append([Fr(1)]*m+[Fr(1)])
-    piv=[];row=0
-    for col in range(m):
-        p=next((i for i in range(row,len(M)) if M[i][col]!=0),None)
-        if p is None:continue
-        M[row],M[p]=M[p],M[row];pv=M[row][col];M[row]=[a/pv for a in M[row]]
-        for i in range(len(M)):
-            if i!=row and M[i][col]!=0:
-                f=M[i][col];M[i]=[a-f*c for a,c in zip(M[i],M[row])]
-        piv.append(col);row+=1
-    if any(M[i][m]!=0 for i in range(row,len(M))):return False,'incons'
-    free=[c for c in range(m) if c not in piv];sol=[Fr(0)]*m
-    for c in free:sol[c]=Fr(float(y[I[c]])).limit_denominator(10**4)
-    for i,c in enumerate(piv):sol[c]=M[i][m]-sum(M[i][f]*sol[f] for f in free)
-    if min(sol)<0:return False,'neg %g'%float(min(sol))
-    for j in range(2*n):assert sum(sol[k]*R[k][j] for k in range(m))==obj[j]
-    val=sum(s*c for s,c in zip(sol,B))
-    return (val<=tgt if tgt is not None else val<0),float(val)
-class Cert(Tr):
+    n=t.n;N=4*n;A=np.vstack([t.A]+[e[0][None] for e in ex]+[-np.eye(N)]);b=np.r_[t.b,[e[1] for e in ex],np.zeros(N)]
+    _,I=np.unique(np.round(np.c_[A,b],11),axis=0,return_index=True);A=A[I];b=b[I]
+    for attempt in range(3):
+        meth=('highs-ds','highs-ipm','highs')[attempt]
+        r=linprog(t.obj,A_ub=A,b_ub=b,bounds=(None,None),method=meth)
+        if r.status==2 or r.x is None:
+            q=linprog(np.r_[np.zeros(N),1],A_ub=np.c_[A,-np.ones(len(b))],b_ub=b,bounds=[(None,None)]*N+[(0,None)],method=meth);y=-q.ineqlin.marginals;obj=[Fr(0)]*N;tgt=None
+        else:y=-r.ineqlin.marginals;obj=[Fr(1)]*n+[Fr(0)]*(3*n);tgt=T
+        S=[i for i in range(len(y)) if y[i]>1e-9];R=[[fr(v) for v in A[i]] for i in S];B=[fr(b[i]) for i in S];k=len(S)
+        M=[[R[j][c] for j in range(k)]+[obj[c]] for c in range(N)]
+        if tgt is None:M.append([Fr(1)]*k+[Fr(1)])
+        piv=[];row=0
+        for col in range(k):
+            p=next((i for i in range(row,len(M)) if M[i][col]!=0),None)
+            if p is None:continue
+            M[row],M[p]=M[p],M[row];pv=M[row][col];M[row]=[a/pv for a in M[row]]
+            for i in range(len(M)):
+                if i!=row and M[i][col]!=0:
+                    f=M[i][col];M[i]=[a-f*c if c else a for a,c in zip(M[i],M[row])]
+            piv.append(col);row+=1
+        if any(M[i][k]!=0 for i in range(row,len(M))):continue
+        sol=[Fr(0)]*k
+        for c in range(k):
+            if c not in piv:sol[c]=Fr(float(y[S[c]])).limit_denominator(10**4)
+        for i,c in enumerate(piv):sol[c]=M[i][k]-sum(M[i][f]*sol[f] for f in range(k) if f not in piv)
+        if k and min(sol)<0:continue
+        if not all(sum(sol[j]*R[j][c] for j in range(k))==obj[c] for c in range(N)):continue
+        val=sum(p*q for p,q in zip(sol,B))
+        if (val<=tgt if tgt is not None else val<0):return True
+    return False
+class C8(T8):
     def rec(s,ex,used):
-        v,z=s.solve(ex) if s.k<s.mx else (9,None)
-        if v<=1e-7:
-            s.k+=1;s.lv+=1;ok,w=exact_leaf(s,ex,s.TT);s.bad+=(not ok)
-            if not ok:s.msg.append((v,w))
-            return True
+        if s.k<s.mx:
+            v,z=s.solve(ex)
+            if v<=1e-7:
+                s.k+=1;s.lv+=1
+                if not exact_leaf(s,ex,s.TT):s.bad.append(v)
+                return True
         return super().rec(ex,used)
 
-def minimal(m,es,use):
-    cur=[e for e in es if use is None or e in use]
-    if m.lp(*split(cur))[0]>1e-7:cur=es
-    for e in cur[:]:
-        s=[f for f in cur if f!=e]
-        if m.lp(*split(s))[0]<=1e-7:cur=s
-    return cur
-def find(n,m):
-    """graphs such that every complete graph contains one of them, up to renumbering and reflections"""
-    C=Cov(n);out=[]
+POINTS=[('Theorem 13',Fr(70,41),Fr(3),'six_graphs_13.json'),('Theorem 14',Fr(4,3),Fr(8,3),'six_graphs_14.json')]
+HERE=os.path.dirname(os.path.abspath(__file__))
+def block_exact(C,es):
+    n=C.n;off=[C.v(ax,a,b) for ax in(0,1) for a in range(n) for b in range(n) if a!=b]
+    for o in C.orbit(es).tolist():
+        so=set(o);C.S.add_clause([-l for l in o]+[l for l in off if l not in so])
+def find(m):
+    """basic: graphs whose basic inequalities give the bound. rest: all other complete relation sets, up to symmetry"""
+    C=CovO(m.n);basic=[];rest=[]
     while True:
         es=C.model()
-        if es is None:return out
-        v,_,u=m.lp(*split(es))
-        cur=es if v>1e-7 else minimal(m,es,u)
-        C.block(cur);out.append(cur);print(len(out),'graphs, last one has',len(cur),'edges',flush=True)
-def job(e):
-    X,Y=split(e);ex=[]
-    for o in range(N):
-        if max(sum(b==o for a,b in X),sum(a==o for a,b in X))==N-1:w=np.zeros(2*N);w[o]=1;ex.append((w,.8))   # Lemma E
-    t=Cert(MOD,X,Y,ex);t.TT=T;t.bad=0;t.msg=[];r=t.run(3000);return r,t.lv,t.bad
-N=6;XX=Fr(70,41);T=Fr(3);MOD=M(N,float(XX),3.)
-FILE=os.path.join(os.path.dirname(os.path.abspath(__file__)),'six_graphs.json')
+        if es is None:return basic,rest
+        v,z,u=m.lp(*split(es))
+        if v>1e-7:rest.append(es);block_exact(C,es);continue
+        cur=[e for e in es if u is None or e in u]
+        if m.lp(*split(cur))[0]>1e-7:cur=es
+        for e in cur[:]:
+            t=[f for f in cur if f!=e]
+            if m.lp(*split(t))[0]<=1e-7:cur=t
+        C.block(cur);basic.append(cur)
+def job(a):
+    x,T,es,kind=a;m=M(6,float(x),float(T));t=C8(m,*split(es));t.TT=T;t.bad=[]
+    if kind==0:return T8.solve(t,[])[0]<=1e-7 and exact_leaf(t,[],T),1,0    # uses the basic inequalities only
+    r=t.run(3000);return r,t.lv,len(t.bad)
 if __name__=='__main__':
     from multiprocessing import Pool
-    if sys.argv[1:]==['find']:
-        json.dump(find(N,MOD),open(FILE,'w'));print('written');sys.exit()
-    H=[[tuple(e) for e in es] for es in json.load(open(FILE))]
-    with Pool() as q:R=q.map(job,H,chunksize=2)
-    print('graphs',len(R),' closed',sum(r[0] for r in R),' cases',sum(r[1] for r in R),' cases that fail the exact check',sum(r[2] for r in R))
-    C=Cov(N)
-    for e in H:C.block(e)
-    print('every graph contains one of them:',C.model() is None)
-    t=np.linspace(0,1,20001);u=(1+t)/np.sqrt(1+t*t)   # the one-variable inequalities of the lemma on three squares
-    print('largest g(E) - kappa E (needs < -0.00008):',max(((1-1/u)-t*(u-1+1/u-E)-k*E).max() for k,E in K3 if E))
+    for name,x,T,f in POINTS:
+        f=os.path.join(HERE,f)
+        if sys.argv[1:]==['find']:
+            b,r=find(M(6,float(x),float(T)));json.dump({'basic':b,'rest':r},open(f,'w'),separators=(',',':'));print(name,len(b),len(r));continue
+        d=json.load(open(f));b,r=[[[tuple(e) for e in es] for es in d[k]] for k in('basic','rest')]
+        with Pool() as q:
+            R0=q.map(job,[(x,T,es,0) for es in b]);R=q.map(job,[(x,T,es,1) for es in r],chunksize=1)
+        print(name,': basic graphs',len(b),'failures',sum(not a[0] for a in R0),'| other graphs',len(r),'open',sum(not a[0] for a in R),'cases',sum(a[1] for a in R),'exact failures',sum(a[2] for a in R),flush=True)
+        C=CovO(6)
+        for es in b:C.block(es)
+        for es in r:block_exact(C,es)
+        print(name,': the list of graphs is complete:',C.model() is None,flush=True)

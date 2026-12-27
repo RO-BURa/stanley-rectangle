@@ -4,7 +4,7 @@
 
 Let Gₙ(x) be the largest total side length of n interior-disjoint squares, each rotated by any angle, inside a 1 × x rectangle.
 
-**Status: checked by Lean, not reviewed by anyone outside this project.** Theorems 1 to 12 are formalized in Lean 4 with mathlib, without `sorry` and without extra axioms. **Theorem 13 (six squares) is not in Lean yet:** it is a hand proof with a computer check of 555 cases in exact fractions. Lean checks the proofs for the statements in `Main.lean`, `Four.lean`, `More.lean`, `Strong.lean`, `Collapse.lean`, `Half.lean`, `Mid.lean`, `Last.lean`, `FiveWide.lean` and `FiveAll.lean` in `lean/Stanley/`. Nobody outside this project has confirmed yet that those statements say what they should. Reports of errors are welcome.
+**Status: checked by Lean, not reviewed by anyone outside this project.** Theorems 1 to 12 are formalized in Lean 4 with mathlib, without `sorry` and without extra axioms. **Theorems 13 and 14 (six squares) are not in Lean yet:** they are hand proofs with a computer check of cases in exact fractions. Lean checks the proofs for the statements in `Main.lean`, `Four.lean`, `More.lean`, `Strong.lean`, `Collapse.lean`, `Half.lean`, `Mid.lean`, `Last.lean`, `FiveWide.lean` and `FiveAll.lean` in `lean/Stanley/`. Nobody outside this project has confirmed yet that those statements say what they should. Reports of errors are welcome.
 
 AI Assistant was used for the proofs, the calculations, the computer checks and the writing.
 
@@ -80,11 +80,13 @@ For n = 3 this is the theorem of H. Yang.
 
 **Theorem 12.** G₅(x) = 2 + x/3 for 6/5 ≤ x ≤ 3/2 and G₅(x) = x + 1 for 3/2 ≤ x ≤ 5/3. With Theorems 5, 10 and 11 this settles five squares. The proof has 14 graphs and three ranges of x; a program chose the case splits and Lean checks all of them.
 
-**Theorem 13 (not in Lean yet).** G₆(70/41) ≤ 3. Hence G₆(x) = 3 for 3/2 ≤ x ≤ 70/41, and G₆(x) ≤ (3x + 1)/2 for 5/3 ≤ x ≤ 1.944. Hand-proved lemmas, then a case check: 114 graphs cover all choices of axes for the 15 pairs, with 555 cases (`code/six.py`). It uses f(5) ≤ 2.
+**Theorem 13 (not in Lean yet).** G₆(70/41) ≤ 3. Hence G₆(x) = 3 for 3/2 ≤ x ≤ 70/41, and G₆(x) ≤ (3x + 1)/2 for 5/3 ≤ x ≤ 1.944.
+
+**Theorem 14 (not in Lean yet).** G₆(4/3) = 8/3. Hence G₆(x) ≤ 8/3 for x ≤ 4/3, and G₆(x) = 2x for 4/3 ≤ x ≤ 3/2. Both proofs use hand-proved lemmas about tilted squares and a finite check: 182 cases for Theorem 13 and 3681 for Theorem 14 (`code/six.py`). The constants in the lemmas are checked exactly (`code/lemmas.py`).
 
 **Warning.** For small x axis-parallel layouts are not always best. For x = 1 this is Erdős problem 106, and f(k² + 1) = k is false for every k ≥ 4: [17 squares](https://github.com/Sprite143/erdos-106-counterexample) with total above 4 are known, and [all k ≥ 4](https://github.com/hsthanb4/jsp-000118-all-k) follow. So nothing is conjectured here for large n and small x.
 
-**Open here:** n ≥ 6 and x < n − 3, except for the range in Theorem 13. The next targets are G₆(4/3) ≤ 8/3 and G₇(3/2) ≤ 3, see `NOTES.md`.
+**Open here:** n ≥ 6 and x < n − 3, except for the ranges in Theorems 13 and 14. The next target is G₇(3/2) ≤ 3, see `NOTES.md`.
 
 ## Files
 
@@ -97,7 +99,8 @@ For n = 3 this is the theorem of H. Yang.
 | `code/cover.py` | recomputes the table of cases used in `lean/Stanley/Cover.lean` |
 | `code/table5.py` | recomputes the table used in `lean/Stanley/Cover5.lean` |
 | `code/cases5.py` | writes `lean/Stanley/Pat5a.lean` to `Pat5d.lean` (needs numpy and scipy) |
-| `code/six.py`, `six_graphs.json` | case check for Theorem 13 (needs numpy, scipy, python-sat) |
+| `code/six.py`, `six_graphs_13.json`, `six_graphs_14.json` | case check for Theorems 13 and 14 (needs numpy, scipy, python-sat) |
+| `code/lemmas.py` | exact check of the constants in the lemmas (needs sympy) |
 | `code/polish.py`, `start.c` | sharper numerical search with six and seven squares (evidence only) |
 | `code/search.c` | numerical search for good layouts (evidence only, not used in the proofs) |
 
@@ -116,7 +119,8 @@ Optional:
 ```
 python3 code/cover.py
 python3 code/table5.py
-python3 code/six.py                # about a minute
+python3 code/lemmas.py
+python3 code/six.py                # about ten minutes
 python3 code/cases5.py out5         # writes the four generated files to out5/
 gcc -O3 -march=native -ffast-math code/search.c -o search -lm
 ./search 1.5 4 150 0 1        # x, n, restarts, minimum tilt of one square (radians), seed
@@ -127,7 +131,7 @@ gcc -O3 -march=native -ffast-math code/search.c -o search -lm
 - The question is Stanley's (MathOverflow comment, 2021). The case n = 3 is due to Yang.
 - Adding up the separating-line inequalities, and the enclosing-rectangle estimate behind Lemma K, come from Yang's paper.
 - Lemma P and the scheduling graphs come from [erdos106-f5](https://github.com/RO-BURa/erdos106-f5).
-- The step to all n (Lemma C) and Theorems 2 to 13 were worked out here. A web search found no earlier result for n ≥ 4, but that search was not exhaustive.
+- The step to all n (Lemma C) and Theorems 2 to 14 were worked out here. A web search found no earlier result for n ≥ 4, but that search was not exhaustive.
 
 ## References
 
@@ -144,7 +148,7 @@ CC BY 4.0, see `LICENSE`.
 
 1×x 직사각형에 정사각형 n개를 기울여도 되게 넣을 때, 변 길이 합의 최댓값 Gₙ(x)를 구하는 문제입니다.
 
-- **상태:** 정리 1~12는 Lean 검증을 통과했습니다(`sorry`와 추가 공리 없음). 정리 13(정사각형 여섯 개)은 손증명과 컴퓨터 경우 검사이고, 아직 Lean으로 확인하지 않았습니다. 외부 검토는 아직 없습니다. 계산과 문서 작성에 AI Assistant를 사용했습니다.
+- **상태:** 정리 1~12는 Lean 검증을 통과했습니다(`sorry`와 추가 공리 없음). 정리 13, 14(정사각형 여섯 개)는 손증명과 컴퓨터 경우 검사이고, 아직 Lean으로 확인하지 않았습니다. 외부 검토는 아직 없습니다. 계산과 문서 작성에 AI Assistant를 사용했습니다.
 - **증명한 것:** 모든 n ≥ 4, x ≥ n − 3에서 Gₙ(x) = n − 4 + G₄(x − n + 4). 즉 단위 정사각형 n − 4개를 놓고 나머지에 네 개짜리 최적 배치를 쓰는 것이 최선입니다. n = 3, 4, 5는 x ≥ 1 전체가 끝났습니다(n = 5의 x < 6/5 부분은 erdos106-f5의 f(5) ≤ 2를 씁니다).
 - **남은 것:** n ≥ 6에서 x < n − 3입니다.
 - **주의:** x = 1인 경우(Erdős 문제 106)는 k ≥ 4에서 반례가 있습니다(정사각형 17개, 합 > 4). 여기의 정리는 이 반례와 관계없고, n이 크고 x가 작은 경우는 추측하지 않습니다.
