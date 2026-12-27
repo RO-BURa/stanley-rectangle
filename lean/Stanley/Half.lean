@@ -274,3 +274,11 @@ end Stanley
 
 #print axioms Stanley.chain_half
 #print axioms Stanley.triangle_half
+
+namespace Stanley
+/-- `G_n(X) ≤ n - 5/3` for `X ≤ n - 7/3` -/
+theorem below_cap {n : ℕ} (hn : 3 ≤ n) {X t : ℝ} (h : X ≤ n - 7 / 3) (ht : Packs n X t) : t ≤ n - 5 / 3 := by
+  have := top_upper hn (X := n - 7 / 3) le_rfl (by linarith) (ht.mono h)
+  linarith
+end Stanley
+#print axioms Stanley.below_cap

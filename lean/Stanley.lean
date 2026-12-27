@@ -3,3 +3,7 @@ import Stanley.Four
 import Stanley.Strong
 import Stanley.Collapse
 import Stanley.Half
+import Stanley.Mid
+import Stanley.Last
+import Stanley.FiveTop
+import Stanley.FiveWide

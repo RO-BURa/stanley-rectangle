@@ -2,7 +2,7 @@
 
 Lean 4.37.1 with mathlib v4.37.1. No `sorry`; the axioms are the three standard ones (`propext`, `Classical.choice`, `Quot.sound`).
 
-**Covered:** Theorems 1 to 8 of `../PROOF.md`, including the layouts that reach the values. Theorem 5 has the hypothesis f(5) ≤ 2 here; `../lean-f5` removes it with the theorem of erdos106-f5 (`cd lean-f5 && lake exe cache get && lake build`).
+**Covered:** Theorems 1 to 11 of `../PROOF.md`, including the layouts that reach the values. Theorem 5 has the hypothesis f(5) ≤ 2 here; `../lean-f5` removes it with the theorem of erdos106-f5 (`cd lean-f5 && lake exe cache get && lake build`).
 
 ```
 cd lean && lake exe cache get && lake build
@@ -18,6 +18,13 @@ The build prints the axioms of the final theorems.
 | `Stanley/Strong.lean` | `chain_strong` (Lemma C⁺), `triangle_list` (Theorem 6), `plus_one` |
 | `Stanley/Cut.lean`, `Collapse.lean` | the cut lemma, removing big squares, `top_value` (Theorem 7) |
 | `Stanley/Half.lean` | `chain_half` (Lemma C⁺⁺), `triangle_half` (Theorem 8) |
+| `Stanley/Steps.lean`, `Wide.lean`, `Low.lean` | chains with chosen potentials: with a big square between two small ones, with a broken joint, and below a third small square |
+| `Stanley/Mid.lean` | the case distinction, `mid_upper` and `mid_value` (Theorem 9) |
+| `Stanley/Quarter.lean`, `Between.lean` | `K4`, the chain lemma with the factor 1/4, chains with exact deficits |
+| `Stanley/Last.lean` | `last_upper` and **`all_values`** (Theorem 10): every value for X ≥ n − 3 |
+| `Stanley/Five.lean`, `FiveTop.lean` | first version of Theorem 11, for 13/7 ≤ X ≤ 2; its combinatorial lemmas are used below |
+| `Stanley/Row.lean`, `Free.lean` | the row lemma `row_free` |
+| `Stanley/Graph5.lean`, `FiveWide.lean` | the graphs for five squares; `five_upper2`, `five_wide` (Theorem 11) |
 | `Stanley/Kernel.lean`, `Chain.lean` | Lemma K and Lemma C |
 | `Stanley/Square.lean` | open squares and separating lines. The first part is taken from erdos106-f5 |
 | `Stanley/Upper.lean` | ordering the squares, upper bounds for lists |
@@ -29,7 +36,7 @@ The build prints the axioms of the final theorems.
 
 ## What a reviewer should check
 
-`Packs n X t` should say: there are n open squares inside [0, X] × [0, 1], in any position, no two with a common point, and their sides add up to t. `stanley` and `four_complete` then say which t is the largest.
+`Packs n X t` should say: there are n open squares inside [0, X] × [0, 1], in any position, no two with a common point, and their sides add up to t. `stanley`, `four_complete`, `all_values` and `five_wide` then say which t is the largest.
 
 ## Differences from the paper proof
 
